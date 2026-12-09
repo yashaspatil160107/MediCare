@@ -1,0 +1,111 @@
+import { ArrowLeft, CalendarDays, Clock3, FileText, LoaderCircle, Pencil, Pill, Plus, Trash2, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import MedicationForm from '../components/medications/MedicationForm.jsx'
+import { archiveMedication, listMedications, saveMedicationWithSchedule, updateMedication } from '../lib/medications.js'
+import { persistMedicationChanges } from '../lib/medicationSaveFlow.js'
+
+function MedicationDialog({ title, onClose, children, wide = false }) {
+  useEffect(() => {
+    function onKeyDown(event) { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+  return <div className="medication-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className={`medication-dialog${wide ? ' medication-dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}><header className="medication-dialog-heading"><div><span className="panel-eyebrow">MY MEDICATIONS</span><h2>{title}</h2></div><button type="button" className="medication-icon-button" aria-label="Close dialog" onClick={onClose}><X size={18} /></button></header>{children}</section></div>
+}
+
+function MedicationDetails({ medication }) {
+  const details = [
+    ['Strength', medication.strength],
+    ['Dosage instructions', medication.dosage_instructions],
+    ['Dosage form', medication.dosage_form || 'Not provided'],
+    ['Frequency', medication.frequency],
+    ['Start date', medication.start_date],
+    ['End date', medication.end_date || 'No end date provided'],
+    ['Scheduled times', medication.scheduled_times?.length ? medication.scheduled_times.join(', ') : 'No times provided'],
+    ['Notes', medication.notes || 'No notes'],
+  ]
+  return <dl className="medication-detail-list">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+}
+
+export default function MedicationsPage() {
+  const [medications, setMedications] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [pageError, setPageError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [dialog, setDialog] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const deleteInFlightRef = useRef(false)
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setPageError('')
+    try { setMedications(await listMedications()) }
+    catch (error) { setPageError(error.message || 'We could not load medications. Please try again.') }
+    finally { setLoading(false) }
+  }, [])
+
+  useEffect(() => { refresh() }, [refresh])
+
+  async function saveMedication(values) {
+    const { scheduleSetup, ...medicationValues } = values
+    const isEditing = dialog.type === 'edit'
+    const result = await persistMedicationChanges({
+      medicationId: isEditing ? dialog.medication.id : null,
+      medicationValues,
+      scheduleSetup,
+      saveWithSchedule: saveMedicationWithSchedule,
+      updateDetails: updateMedication,
+    })
+    if (result.savedWithSchedule) {
+      setNotice(`${dialog.type === 'edit' ? 'Medication details updated.' : 'Medication added.'} Confirmed schedule version saved.`)
+    } else {
+      setNotice('Medication details updated.')
+    }
+    setDialog(null)
+    await refresh()
+  }
+
+  async function confirmDelete() {
+    if (deleteInFlightRef.current || dialog?.type !== 'delete') return
+    const medicationId = dialog.medication.id
+    deleteInFlightRef.current = true
+    setDeleting(true)
+    try {
+      await archiveMedication(medicationId)
+      setMedications((current) => current.filter((medication) => medication.id !== medicationId))
+      setDialog(null)
+      setNotice('Medication archived.')
+      await refresh()
+    } catch (error) { setPageError(error.message || 'We could not delete this medication.') }
+    finally {
+      deleteInFlightRef.current = false
+      setDeleting(false)
+    }
+  }
+
+  function cancelDelete(event) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (deleteInFlightRef.current || dialog?.type !== 'delete') return
+    setDialog(null)
+  }
+
+  return (
+    <div className="medications-page">
+      <div className="medications-page-heading"><div><span className="dashboard-eyebrow">YOUR MEDICATION LIST</span><h2>My Medications</h2><p>Keep the medication details you choose to save together in one place.</p></div><button className="medication-primary-button add-medication-button" type="button" onClick={() => { setNotice(''); setDialog({ type: 'add' }) }}><Plus size={16} /> Add medication</button></div>
+      {pageError && <div className="dashboard-error" role="alert">{pageError}<button type="button" onClick={refresh}>Try again</button></div>}
+      {notice && <p className="medication-notice" role="status">{notice}<button className="medication-notice-close" aria-label="Dismiss message" type="button" onClick={() => setNotice('')}><X size={14} /></button></p>}
+      {loading ? <div className="medications-loading" role="status"><LoaderCircle size={20} className="medications-spinner" /> Loading your medications…</div> : medications.length === 0 ? (
+        <section className="medications-empty-card"><span className="medications-empty-icon"><Pill size={25} /></span><h3>No medications added yet</h3><p>Medication details you add will be listed here. Only you can access the records saved to your account.</p><button className="medication-primary-button" type="button" onClick={() => { setNotice(''); setDialog({ type: 'add' }) }}><Plus size={16} /> Add medication</button></section>
+      ) : (
+        <section className="medication-list" aria-label="Saved medications">{medications.map((medication) => <article className="medication-card" key={medication.id}><div className="medication-card-main"><span className="medication-card-icon"><Pill size={20} /></span><div className="medication-card-copy"><h3>{medication.name}</h3><p className="medication-strength">{medication.strength}{medication.dosage_form ? ` · ${medication.dosage_form}` : ''}</p><p className="medication-instructions">{medication.dosage_instructions}</p><div className="medication-meta"><span><Clock3 size={14} />{medication.frequency}</span><span><CalendarDays size={14} />From {medication.start_date}{medication.end_date ? ` · until ${medication.end_date}` : ''}</span>{medication.scheduled_times?.length > 0 && <span><Clock3 size={14} />{medication.scheduled_times.join(', ')}</span>}</div></div></div><div className="medication-card-actions"><button type="button" onClick={() => setDialog({ type: 'details', medication })}><FileText size={15} /> Details</button><button type="button" onClick={() => setDialog({ type: 'edit', medication })}><Pencil size={15} /> Edit</button><button className="medication-delete-action" type="button" onClick={() => setDialog({ type: 'delete', medication })}><Trash2 size={15} /> Archive</button></div></article>)}</section>
+      )}
+      <Link className="medications-back-link" to="/dashboard"><ArrowLeft size={14} /> Back to overview</Link>
+      {dialog?.type === 'add' && <MedicationDialog title="Add medication" onClose={() => setDialog(null)} wide><MedicationForm onSubmit={saveMedication} onCancel={() => setDialog(null)} /></MedicationDialog>}
+      {dialog?.type === 'edit' && <MedicationDialog title="Edit medication" onClose={() => setDialog(null)} wide><MedicationForm medication={dialog.medication} onSubmit={saveMedication} onCancel={() => setDialog(null)} /></MedicationDialog>}
+      {dialog?.type === 'details' && <MedicationDialog title={dialog.medication.name} onClose={() => setDialog(null)}><MedicationDetails medication={dialog.medication} /></MedicationDialog>}
+      {dialog?.type === 'delete' && <MedicationDialog title="Archive medication?" onClose={() => { if (!deleteInFlightRef.current) setDialog(null) }}><div className="medication-delete-confirm"><p><strong>{dialog.medication.name}</strong> will be removed from your active list. Its details remain saved, including any associated dose history.</p><div className="medication-form-actions"><button className="medication-secondary-button" type="button" disabled={deleting} onClick={cancelDelete}>Cancel</button><button className="medication-danger-button" type="button" disabled={deleting} onClick={confirmDelete}>{deleting ? 'Archiving…' : 'Archive medication'}</button></div></div></MedicationDialog>}
+    </div>
+  )
+}
