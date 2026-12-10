@@ -1,74 +1,107 @@
+import { friendlyAuthError } from './authErrors.js'
+
 export const EMAIL_VERIFIED_NOTICE = 'Email verified successfully. Please log in.'
 
-export function hasEmailVerificationCallback(location = globalThis.location) {
-  if (!location) return false
-  const search = new URLSearchParams(location.search ?? '')
-  const hash = new URLSearchParams((location.hash ?? '').replace(/^#/, ''))
-  const callbackType = search.get('type') ?? hash.get('type')
+function callbackParams(locationLike = {}) {
+  const search = new URLSearchParams(locationLike.search ?? '')
+  const hash = new URLSearchParams(String(locationLike.hash ?? '').replace(/^#/, ''))
+  return { search, hash }
+}
 
-  return callbackType === 'signup'
-    || Boolean(search.get('code'))
-    || Boolean(hash.get('code'))
+export function parseEmailVerificationCallback(locationLike) {
+  const { search, hash } = callbackParams(locationLike)
+  const value = (key) => search.get(key) ?? hash.get(key)
+  const error = value('error') || value('error_code') || value('error_description')
+  if (error) return { kind: 'error' }
+
+  const type = value('type')
+  const tokenHash = value('token_hash')
+  if (tokenHash && type === 'signup') return { kind: 'token_hash', tokenHash, type }
+
+  const code = value('code')
+  if (code) return { kind: 'pkce', code }
+
+  const accessToken = value('access_token')
+  const refreshToken = value('refresh_token')
+  if (type === 'signup' && accessToken && refreshToken) return { kind: 'implicit', type }
+
+  if (type === 'signup' || tokenHash || accessToken || refreshToken || value('type')) return { kind: 'malformed' }
+  return null
+}
+
+export function hasEmailVerificationCallback(locationLike) {
+  return parseEmailVerificationCallback(locationLike) !== null
 }
 
 export function getEmailVerificationState({
   isConfigured,
   loading,
   invalidLink,
-  callbackDetected,
+  callbackInfo,
+  callbackProcessed = false,
+  otpVerificationError = null,
+  authInitializationError = null,
   user,
 }) {
-  if (!isConfigured) return 'not-configured'
-  if (invalidLink) return 'invalid-link'
+  if (!isConfigured) return 'unconfigured'
+  if (invalidLink || callbackInfo?.kind === 'error' || callbackInfo?.kind === 'malformed') return 'invalid-link'
+  if (!callbackInfo) return loading ? 'checking' : 'pending'
+  if (otpVerificationError) return 'invalid-link'
   if (loading) return 'checking'
-
-  if (callbackDetected) {
-    if (!user) return 'verification-failed'
-    if (!user.email_confirmed_at) return 'email-unconfirmed'
-    return 'verified'
-  }
-
-  return user?.email_confirmed_at ? 'already-confirmed' : 'pending'
+  if (authInitializationError) return 'verification-failed'
+  if (!callbackProcessed) return callbackInfo.kind === 'token_hash' ? 'checking' : 'verification-failed'
+  if (!user) return 'verification-failed'
+  if (!user.email_confirmed_at) return 'email-unconfirmed'
+  return 'verified'
 }
 
-export async function prepareRegistrationVerification(data, signOut) {
-  let sessionCleanupError = ''
-
-  // Supabase normally returns no session while email confirmation is enabled.
-  // If project settings return one anyway, clear it before leaving registration.
+export async function prepareRegistrationVerification(data, signOut, email = '') {
+  let sessionCleanupError
   if (data?.session && typeof signOut === 'function') {
     try {
-      const result = await signOut()
-      if (result?.error) throw result.error
+      const { error } = await signOut()
+      if (error) throw error
     } catch {
-      sessionCleanupError = 'Your account was created, but MediCare could not end the new session. You may still be signed in; retry sign out before continuing.'
+      sessionCleanupError = 'Your account was created, but this session could not be ended. You may still be signed in.'
     }
   }
-
   return {
     pathname: '/verify-email',
-    state: {
-      pending: true,
-      ...(sessionCleanupError ? { sessionCleanupError } : {}),
-    },
+    replace: true,
+    state: { pending: true, email, ...(sessionCleanupError ? { sessionCleanupError } : {}) },
   }
 }
 
 export async function finishEmailVerification(signOut) {
   try {
-    const result = await signOut()
-    if (result?.error) throw result.error
+    const { error } = await signOut()
+    if (error) throw error
   } catch (cause) {
-    const error = new Error('Your email is verified, but MediCare could not end the verification session. You may still be signed in. Try again before continuing.')
-    error.name = 'EmailVerificationSignOutError'
+    const error = new Error('Your email is verified, but MediCare could not end this session. You may still be signed in.')
     error.code = 'EMAIL_VERIFICATION_SIGNOUT_FAILED'
     error.cause = cause
     throw error
   }
+  return { pathname: '/login', replace: true, state: { notice: EMAIL_VERIFIED_NOTICE } }
+}
 
-  return {
-    pathname: '/login',
-    replace: true,
-    state: { notice: EMAIL_VERIFIED_NOTICE },
-  }
+export function safeVerificationError(error) {
+  return friendlyAuthError(error)
+}
+
+export function acquireResendSubmission(lock) {
+  if (lock.current) return false
+  lock.current = true
+  return true
+}
+
+export function releaseResendSubmission(lock) {
+  lock.current = false
+}
+
+export function preserveFriendlyAuthError(error) {
+  const wrapped = new Error(friendlyAuthError(error))
+  wrapped.name = 'AuthenticationRequestError'
+  wrapped.cause = error
+  return wrapped
 }

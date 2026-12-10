@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, MailCheck } from 'lucide-react'
+import { MailCheck } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthLayout from '../components/auth/AuthLayout.jsx'
 import { FormMessage, SetupNotice } from '../components/auth/AuthFields.jsx'
@@ -7,16 +7,22 @@ import { hasAuthRedirectError } from '../auth/authErrors.js'
 import {
   finishEmailVerification,
   getEmailVerificationState,
-  hasEmailVerificationCallback,
+  parseEmailVerificationCallback,
+  safeVerificationError,
 } from '../auth/emailVerificationFlow.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 
 export default function VerifyEmailPage() {
-  const { user, loading, isConfigured, signOut } = useAuth()
+  const { user, loading, isConfigured, signOut, authEvent, authEventVersion, signupVerificationCallbackProcessed, authInitializationError, verifySignupEmailOtp } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const invalidLink = hasAuthRedirectError()
-  const [callbackDetected] = useState(() => hasEmailVerificationCallback(window.location))
+  const [callbackInfo] = useState(() => parseEmailVerificationCallback(window.location))
+  const initialAuthEventVersion = useRef(authEventVersion)
+  const [otpVerified, setOtpVerified] = useState(false)
+  const [otpUser, setOtpUser] = useState(null)
+  const [otpError, setOtpError] = useState(null)
+  const otpAttemptedRef = useRef(false)
   const [phase, setPhase] = useState('idle')
   const [verificationError, setVerificationError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
@@ -29,9 +35,31 @@ export default function VerifyEmailPage() {
     isConfigured,
     loading,
     invalidLink,
-    callbackDetected,
-    user,
+    callbackInfo,
+    callbackProcessed: otpVerified || signupVerificationCallbackProcessed || (authEventVersion > initialAuthEventVersion.current && authEvent === 'SIGNED_IN'),
+    otpVerificationError: otpError,
+    authInitializationError,
+    user: otpUser ?? user,
   })
+
+  useEffect(() => {
+    if (callbackInfo?.kind !== 'token_hash' || loading || otpAttemptedRef.current || otpVerified || otpError) return
+    otpAttemptedRef.current = true
+    verifySignupEmailOtp(callbackInfo.tokenHash)
+      .then(({ data, error }) => {
+        if (error) {
+          setOtpError(error)
+          return
+        }
+        if (!data?.user?.email_confirmed_at) {
+          setOtpError(new Error('The confirmation link did not return a verified account.'))
+          return
+        }
+        setOtpUser(data.user)
+        setOtpVerified(true)
+      })
+      .catch((error) => setOtpError(error))
+  }, [callbackInfo, loading, otpVerified, otpError, verifySignupEmailOtp])
 
   useEffect(() => {
     mountedRef.current = true
@@ -75,6 +103,7 @@ export default function VerifyEmailPage() {
   if (verificationState === 'invalid-link') {
     return (
       <AuthLayout eyebrow="Email verification" title="This confirmation link can’t be used" description="The link may be missing, invalid or expired. You can create a new account or try logging in if you have already confirmed your email." footer={<>Need to start again? <Link to="/register">Create an account</Link></>}>
+        {otpError && <FormMessage>{safeVerificationError(otpError)}</FormMessage>}
         <Link className="auth-submit auth-submit-link" to="/login">Go to log in</Link>
       </AuthLayout>
     )
@@ -94,21 +123,12 @@ export default function VerifyEmailPage() {
       </AuthLayout>
     )
   }
-  if (verificationState === 'already-confirmed') {
-    return (
-      <AuthLayout eyebrow="Email verification" title="Your email is already confirmed" description={location.state?.sessionCleanupError ? 'Your email is confirmed, but MediCare could not end the new session. You may still be signed in; please close the session before continuing.' : 'Please log in to continue.'} footer={<>Need help? <Link to="/">Back to MediCare</Link></>}>
-        {location.state?.sessionCleanupError && <FormMessage>{location.state.sessionCleanupError}</FormMessage>}
-        <div className="verification-icon verification-icon-success"><Check size={21} /></div>
-        <Link className="auth-submit auth-submit-link" to="/login">Go to log in</Link>
-      </AuthLayout>
-    )
-  }
-
   return (
-    <AuthLayout eyebrow="Email verification" title="Check your inbox" description="We’ve sent a confirmation link to the email address you registered with. Open it to finish setting up your MediCare account." footer={<>Already confirmed? <Link to="/login">Log in</Link></>}>
+    <AuthLayout eyebrow="Email verification" title="Check your inbox" description={location.state?.pending ? 'Account created successfully. Please check your email to verify your account.' : 'Open the confirmation link from your email to finish setting up your MediCare account.'} footer={<>Already confirmed? <Link to="/login">Log in</Link></>}>
       {location.state?.sessionCleanupError && <FormMessage>{location.state.sessionCleanupError}</FormMessage>}
       <div className="verification-icon"><MailCheck size={22} /></div>
-      <p className="verification-hint">If you don’t see the message, check your spam folder or try registering again.</p>
+      {otpError && <FormMessage>{safeVerificationError(otpError)}</FormMessage>}
+      <p className="verification-hint">If you don’t see the message, check your spam folder. You can return to Login at any time.</p>
     </AuthLayout>
   )
 }

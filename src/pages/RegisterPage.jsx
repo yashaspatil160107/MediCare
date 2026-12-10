@@ -51,7 +51,7 @@ export default function RegisterPage() {
         setRegistrationError(preserveRegistrationError(authError))
         return
       }
-      const destination = await prepareRegistrationVerification(data, signOut)
+      const destination = await prepareRegistrationVerification(data, signOut, trimmedEmail)
       navigate(destination.pathname, { replace: true, state: destination.state })
     } catch (authError) {
       setRegistrationError(preserveRegistrationError(authError))
