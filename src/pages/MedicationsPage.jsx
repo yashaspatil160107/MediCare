@@ -1,5 +1,5 @@
 import { Archive, ArrowLeft, CalendarDays, Clock3, FileText, LoaderCircle, Pencil, Pill, Plus, RotateCcw, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MedicationForm from '../components/medications/MedicationForm.jsx'
 import { archiveMedication, listArchivedMedications, listMedications, restoreMedication, saveMedicationWithSchedule, updateMedication } from '../lib/medications.js'
@@ -7,12 +7,51 @@ import { persistMedicationChanges } from '../lib/medicationSaveFlow.js'
 import { notifyDashboardDataChanged } from '../lib/dashboardData.js'
 
 function MedicationDialog({ title, onClose, children, wide = false }) {
+  const titleId = useId()
+  const dialogRef = useRef(null)
+  const closeButtonRef = useRef(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
   useEffect(() => {
-    function onKeyDown(event) { if (event.key === 'Escape') onClose() }
+    const previousFocus = document.activeElement
+    const previousBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeButtonRef.current?.focus()
+
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab' || !dialogRef.current) return
+
+      const focusableItems = dialogRef.current.querySelectorAll(
+        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      )
+      const firstItem = focusableItems[0]
+      const lastItem = focusableItems[focusableItems.length - 1]
+      if (!firstItem || !lastItem) {
+        event.preventDefault()
+        dialogRef.current.focus()
+      } else if (event.shiftKey && document.activeElement === firstItem) {
+        event.preventDefault()
+        lastItem.focus()
+      } else if (!event.shiftKey && document.activeElement === lastItem) {
+        event.preventDefault()
+        firstItem.focus()
+      }
+    }
+
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
-  return <div className="medication-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className={`medication-dialog${wide ? ' medication-dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}><header className="medication-dialog-heading"><div><span className="panel-eyebrow">MY MEDICATIONS</span><h2>{title}</h2></div><button type="button" className="medication-icon-button" aria-label="Close dialog" onClick={onClose}><X size={18} /></button></header>{children}</section></div>
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousBodyOverflow
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus()
+    }
+  }, [])
+  return <div className="medication-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section ref={dialogRef} tabIndex={-1} className={`medication-dialog${wide ? ' medication-dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}><header className="medication-dialog-heading"><div><span className="panel-eyebrow">MY MEDICATIONS</span><h2 id={titleId}>{title}</h2></div><button ref={closeButtonRef} type="button" className="medication-icon-button" aria-label="Close dialog" onClick={onClose}><X size={18} /></button></header>{children}</section></div>
 }
 
 function MedicationDetails({ medication }) {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, ChartNoAxesCombined, LayoutDashboard, LogOut, Menu, Pill, ScanLine, Settings, Users, X } from 'lucide-react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Brand from '../components/Brand.jsx'
@@ -35,13 +35,74 @@ export default function DashboardPage() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [error, setError] = useState('')
   const [signingOut, setSigningOut] = useState(false)
+  const sidebarRef = useRef(null)
+  const menuButtonRef = useRef(null)
+  const drawerCloseRef = useRef(null)
+  const previousPathRef = useRef(location.pathname)
   const fullName = user?.user_metadata?.full_name?.trim()
   const profileName = fullName || user?.email || 'MediCare account'
   const profileInitials = useMemo(() => {
     if (fullName) return fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
     return user?.email?.[0]?.toUpperCase() || 'M'
   }, [fullName, user?.email])
-  const currentPage = dashboardNavigation.find((item) => item.to === location.pathname)?.label ?? 'Overview'
+  const currentPath = location.pathname.replace(/\/+$/, '') || '/'
+  const currentPage = dashboardNavigation.find((item) => item.to === currentPath)?.label ?? 'Page not found'
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined
+
+    const previousBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    drawerCloseRef.current?.focus()
+
+    function handleDrawerKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setMobileNavOpen(false)
+        menuButtonRef.current?.focus()
+        return
+      }
+
+      if (event.key !== 'Tab' || !sidebarRef.current) return
+      const focusableItems = sidebarRef.current.querySelectorAll(
+        'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      )
+      const firstItem = focusableItems[0]
+      const lastItem = focusableItems[focusableItems.length - 1]
+
+      if (!firstItem || !lastItem) return
+      if (event.shiftKey && document.activeElement === firstItem) {
+        event.preventDefault()
+        lastItem.focus()
+      } else if (!event.shiftKey && document.activeElement === lastItem) {
+        event.preventDefault()
+        firstItem.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleDrawerKeyDown)
+    return () => {
+      document.body.style.overflow = previousBodyOverflow
+      document.removeEventListener('keydown', handleDrawerKeyDown)
+    }
+  }, [mobileNavOpen])
+
+  useEffect(() => {
+    const routeChanged = previousPathRef.current !== location.pathname
+    previousPathRef.current = location.pathname
+    if (!routeChanged || !mobileNavOpen) return
+    setMobileNavOpen(false)
+    window.requestAnimationFrame(() => document.getElementById('dashboard-page-title')?.focus())
+  }, [location.pathname, mobileNavOpen])
+
+  function closeMobileNavigation({ focusPageTitle = false } = {}) {
+    setMobileNavOpen(false)
+    if (focusPageTitle) {
+      window.requestAnimationFrame(() => document.getElementById('dashboard-page-title')?.focus())
+    } else {
+      menuButtonRef.current?.focus()
+    }
+  }
 
   async function handleSignOut() {
     if (signingOut) return
@@ -64,10 +125,17 @@ export default function DashboardPage() {
   return (
     <ProtectedRoute>
       <div className="dashboard-app-shell">
-        <aside className={`dashboard-sidebar${mobileNavOpen ? ' is-open' : ''}`} id="dashboard-sidebar" aria-label="Dashboard navigation">
+        <aside
+          ref={sidebarRef}
+          className={`dashboard-sidebar${mobileNavOpen ? ' is-open' : ''}`}
+          id="dashboard-sidebar"
+          aria-label="Dashboard navigation"
+          aria-modal={mobileNavOpen ? 'true' : undefined}
+          role={mobileNavOpen ? 'dialog' : undefined}
+        >
           <div className="dashboard-sidebar-brand">
             <Brand size={30} />
-            <button className="dashboard-drawer-close" type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation"><X size={20} /></button>
+            <button ref={drawerCloseRef} className="dashboard-drawer-close" type="button" onClick={() => closeMobileNavigation()} aria-label="Close navigation"><X size={20} /></button>
           </div>
           <span className="sidebar-section-label">WORKSPACE</span>
           <nav className="dashboard-nav">
@@ -76,7 +144,7 @@ export default function DashboardPage() {
                 key={to}
                 to={to}
                 end={end}
-                onClick={() => setMobileNavOpen(false)}
+                onClick={() => closeMobileNavigation({ focusPageTitle: true })}
                 className={({ isActive }) => `dashboard-nav-link${isActive ? ' is-active' : ''}`}
               >
                 <Icon size={18} strokeWidth={1.8} />
@@ -88,22 +156,26 @@ export default function DashboardPage() {
           <div className="sidebar-version">MediCare · Patient dashboard</div>
         </aside>
 
-        {mobileNavOpen && <button className="dashboard-sidebar-scrim" type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation drawer" />}
+        {mobileNavOpen && <button className="dashboard-sidebar-scrim" type="button" onClick={() => closeMobileNavigation()} aria-label="Close navigation drawer" />}
 
         <main className="dashboard-main">
           <header className="dashboard-topbar">
             <button
               className="dashboard-menu-button"
+              ref={menuButtonRef}
               type="button"
               aria-label={mobileNavOpen ? 'Close dashboard navigation' : 'Open dashboard navigation'}
               aria-expanded={mobileNavOpen}
               aria-controls="dashboard-sidebar"
-              onClick={() => setMobileNavOpen((open) => !open)}
+              onClick={() => {
+                if (mobileNavOpen) closeMobileNavigation()
+                else setMobileNavOpen(true)
+              }}
             >
               {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
             <div className="dashboard-title-block">
-              <h1>{currentPage}</h1>
+              <h1 id="dashboard-page-title" tabIndex={-1}>{currentPage}</h1>
               <p>{currentDateLabel()}</p>
             </div>
             <div className="dashboard-topbar-spacer" />

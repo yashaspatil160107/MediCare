@@ -16,7 +16,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
 import VerifyEmailPage from './pages/VerifyEmailPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import DashboardOverview from './pages/DashboardOverview.jsx'
-import DashboardComingSoonPage from './pages/DashboardComingSoonPage.jsx'
+import DashboardNotFoundPage from './pages/DashboardNotFoundPage.jsx'
 import DashboardSettingsPage from './pages/DashboardSettingsPage.jsx'
 import MedicationsPage from './pages/MedicationsPage.jsx'
 import SchedulePage from './pages/SchedulePage.jsx'
@@ -101,7 +101,7 @@ export default function App() {
           <Route path="prescription-scanner" element={<PrescriptionScannerPage />} />
           <Route path="caregivers" element={<CaregiversPage />} />
           <Route path="settings" element={<DashboardSettingsPage />} />
-          <Route path="*" element={<DashboardComingSoonPage title="Dashboard section" />} />
+          <Route path="*" element={<DashboardNotFoundPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
