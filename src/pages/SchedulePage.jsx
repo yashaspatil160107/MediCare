@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarClock, Check, CircleAlert, Clock3, Pill, RotateCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { getEffectiveDoseStatus } from '../lib/adherence.js'
 import { generateDoseOccurrences } from '../lib/doseGeneration.js'
 import { getDefaultScheduleDateRange, isDoseEligibleToMarkTaken, listMedicationDoses, markMedicationDoseTaken } from '../lib/doseTracking.js'
 import { getBrowserTimezoneSuggestion, readUserTimezonePreference } from '../lib/userPreferences.js'
@@ -153,13 +154,13 @@ export default function SchedulePage() {
           <div className="schedule-dose-list">
             {doses.map((dose) => (
               <article className="schedule-dose-row" key={dose.id}>
-                <span className={`schedule-dose-icon${dose.status === 'taken' ? ' is-taken' : ''}`}>{dose.status === 'taken' ? <Check size={18} /> : <Clock3 size={18} />}</span>
+                <span className={`schedule-dose-icon${dose.status === 'taken' ? ' is-taken' : getEffectiveDoseStatus(dose) === 'missed' ? ' is-missed' : ''}`}>{dose.status === 'taken' ? <Check size={18} /> : getEffectiveDoseStatus(dose) === 'missed' ? <CircleAlert size={18} /> : <Clock3 size={18} />}</span>
                 <div className="schedule-dose-copy">
                   <h3>{dose.medication?.name || 'Medication details unavailable'}</h3>
                   <p>{dose.medication?.strength || 'Strength not provided'} <span aria-hidden="true">·</span> {formatScheduledDate(dose.scheduled_local_date)} <span aria-hidden="true">·</span> {formatScheduledTime(dose.scheduled_local_time)} {dose.timezone ? `(${dose.timezone})` : ''}</p>
                 </div>
                 <div className="schedule-dose-controls">
-                  <span className={`schedule-dose-status ${dose.status === 'taken' ? 'is-taken' : dose.status === 'missed' ? 'is-missed' : isDoseEligibleToMarkTaken(dose) ? 'is-scheduled' : 'is-future'}`}>{dose.status === 'taken' ? 'Taken' : dose.status === 'scheduled' ? isDoseEligibleToMarkTaken(dose) ? 'Scheduled' : 'Not yet due' : 'Missed'}</span>
+                  <span className={`schedule-dose-status ${getEffectiveDoseStatus(dose) === 'taken' ? 'is-taken' : getEffectiveDoseStatus(dose) === 'missed' ? 'is-missed' : isDoseEligibleToMarkTaken(dose) ? 'is-scheduled' : 'is-future'}`}>{dose.status === 'taken' ? 'Taken' : dose.status === 'scheduled' ? getEffectiveDoseStatus(dose) === 'missed' ? 'Missed · derived' : 'Not yet due' : 'Missed'}</span>
                   {dose.status === 'scheduled' && <>
                     {!isDoseEligibleToMarkTaken(dose) && <span className="dose-not-due-note" role="note">Available at the scheduled time ({dose.timezone}).</span>}
                     <button className="schedule-taken-button" type="button" onClick={() => handleMarkTaken(dose)} disabled={Boolean(busyDoseId) || !isDoseEligibleToMarkTaken(dose)}><Check size={14} />{busyDoseId === dose.id ? 'Saving…' : isDoseEligibleToMarkTaken(dose) ? 'Mark as Taken' : 'Available at scheduled time'}</button>
@@ -170,7 +171,7 @@ export default function SchedulePage() {
           </div>
         )}
       </article>
-      <p className="schedule-safety-note"><CircleAlert size={14} />MediCare records the status you choose. It does not automatically mark doses as missed or recommend changes to medication instructions.</p>
+      <p className="schedule-safety-note"><CircleAlert size={14} />Overdue unmarked doses are shown as Missed for adherence reporting; this derived state does not change the saved dose record. Mark a dose as Taken if you took it late.</p>
     </section>
   )
 }

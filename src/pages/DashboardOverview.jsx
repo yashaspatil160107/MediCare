@@ -2,6 +2,7 @@ import { Activity, CalendarDays, CalendarPlus, ChartNoAxesCombined, Check, Check
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { getEffectiveDoseStatus } from '../lib/adherence.js'
 import { applyOverviewDoseTaken, loadDashboardOverview } from '../lib/dashboardOverview.js'
 import { notifyDashboardDataChanged, subscribeToDashboardDataChanges } from '../lib/dashboardData.js'
 import { isDoseEligibleToMarkTaken, markMedicationDoseTaken } from '../lib/doseTracking.js'
@@ -20,11 +21,12 @@ function formatTime(value) {
 
 function DoseRow({ dose, onMarkTaken, busy }) {
   const canMarkTaken = isDoseEligibleToMarkTaken(dose)
-  const status = dose.status === 'taken' ? 'Taken' : dose.status === 'missed' ? 'Missed · recorded' : canMarkTaken ? 'Scheduled' : 'Not yet due'
-  const iconClass = 'overview-dose-icon' + (dose.status === 'taken' ? ' is-taken' : dose.status === 'missed' ? ' is-missed' : '')
+  const effectiveStatus = getEffectiveDoseStatus(dose)
+  const status = dose.status === 'taken' ? 'Taken' : dose.status === 'missed' ? 'Missed · recorded' : effectiveStatus === 'missed' ? 'Missed · derived' : 'Not yet due'
+  const iconClass = 'overview-dose-icon' + (effectiveStatus === 'taken' ? ' is-taken' : effectiveStatus === 'missed' ? ' is-missed' : '')
   return (
     <li className="overview-dose-row">
-      <span className={iconClass} aria-hidden="true">{dose.status === 'taken' ? <Check size={17} /> : dose.status === 'missed' ? <TriangleAlert size={17} /> : <Clock3 size={17} />}</span>
+      <span className={iconClass} aria-hidden="true">{effectiveStatus === 'taken' ? <Check size={17} /> : effectiveStatus === 'missed' ? <TriangleAlert size={17} /> : <Clock3 size={17} />}</span>
       <div className="overview-dose-main">
         <strong>{dose.medication?.name || 'Medication details unavailable'}</strong>
         <span>{[dose.medication?.strength, dose.medication?.dosage_instructions].filter(Boolean).join(' · ') || 'Dose instructions not provided'}</span>
@@ -120,7 +122,7 @@ export default function DashboardOverview() {
       const updatedDose = await markMedicationDoseTaken(dose.id)
       notifyDashboardDataChanged()
       if (mounted.current) {
-        setOverview((current) => applyOverviewDoseTaken(current, dose.id, updatedDose))
+        setOverview((current) => applyOverviewDoseTaken(current, dose.id, updatedDose, new Date()))
         setNotice('Dose marked as taken. Your recorded progress has been updated.')
       }
     } catch (updateError) {
@@ -135,7 +137,7 @@ export default function DashboardOverview() {
     { label: 'Active medications', value: overview ? String(overview.medicationCount) : '--', detail: overview ? overview.medicationCount + ' active medication' + (overview.medicationCount === 1 ? '' : 's') : loading ? 'Loading your medication list' : 'Unavailable', Icon: Pill, tone: 'teal' },
     { label: "Today's scheduled doses", value: overview?.timezone ? String(overview.todayDoses.length) : '--', detail: overview?.timezone ? overview.todayDoses.length ? 'Generated dose occurrences for today' : 'No doses generated for today' : 'Timezone setup required', Icon: CalendarDays, tone: 'cyan' },
     { label: 'Taken today', value: overview?.timezone ? String(overview.todayTaken) : '--', detail: overview?.timezone ? 'Of ' + overview.todayDoses.length + ' recorded dose occurrence' + (overview.todayDoses.length === 1 ? '' : 's') : 'Timezone setup required', Icon: CheckCircle2, tone: 'aqua' },
-    { label: 'Adherence this month', value: overview?.adherence.adherenceRate == null ? '--' : overview.adherence.adherenceRate + '%', detail: overview?.adherence.hasDecidedHistory ? overview.adherence.taken + ' taken of ' + (overview.adherence.taken + overview.adherence.missed) + ' recorded outcomes' : 'Available after a taken or missed outcome is recorded', Icon: ChartNoAxesCombined, tone: 'teal' },
+    { label: 'Adherence this month', value: overview?.adherence.adherenceRate == null ? '--' : overview.adherence.adherenceRate + '%', detail: overview?.adherence.hasDecidedHistory ? overview.adherence.taken + ' taken of ' + (overview.adherence.taken + overview.adherence.missed) + ' outcomes' : 'Available when doses are taken or become overdue', Icon: ChartNoAxesCombined, tone: 'teal' },
   ]
 
   return (
@@ -169,10 +171,10 @@ export default function DashboardOverview() {
       <section className="dashboard-content-grid overview-secondary-grid">
         <article className="dashboard-panel adherence-panel overview-adherence-panel">
           <div className="dashboard-panel-heading"><div><span className="panel-eyebrow">MONTH TO DATE</span><h2>Adherence Overview</h2></div><Link className="panel-heading-icon overview-icon-link" to="/dashboard/adherence" aria-label="Open adherence reports"><ChartNoAxesCombined size={18} /></Link></div>
-          <div className="adherence-rate-row"><div><span className="adherence-label">Recorded-outcome rate</span><strong>{overview?.adherence.adherenceRate == null ? '--' : overview.adherence.adherenceRate + '%'}</strong></div><span className="data-unavailable-chip">{overview?.adherence.hasDecidedHistory ? 'Recorded outcomes' : 'Not available yet'}</span></div>
-          <div className={'adherence-track' + (overview?.adherence.adherenceRate == null ? ' is-unavailable' : '')} role="img" aria-label={overview?.adherence.adherenceRate == null ? 'Adherence rate unavailable until a dose is recorded as taken or missed' : overview.adherence.adherenceRate + '% of recorded outcomes were taken'}><span style={{ width: (overview?.adherence.adherenceRate ?? 0) + '%' }} /></div>
-          <div className="adherence-counts"><div><span className="count-marker taken-marker" /><span>Taken</span><strong>{overview?.adherence.taken ?? '--'}</strong></div><div><span className="count-marker missed-marker" /><span>Missed · recorded</span><strong>{overview?.adherence.missed ?? '--'}</strong></div></div>
-          <p className="adherence-footnote">Calculated from doses explicitly recorded as taken or missed. Pending doses are excluded and are never treated as missed.</p><Link className="overview-text-link" to="/dashboard/adherence">View adherence report <span aria-hidden="true">→</span></Link>
+          <div className="adherence-rate-row"><div><span className="adherence-label">Dose outcome rate</span><strong>{overview?.adherence.adherenceRate == null ? '--' : overview.adherence.adherenceRate + '%'}</strong></div><span className="data-unavailable-chip">{overview?.adherence.hasDecidedHistory ? 'Dose outcomes' : 'Not available yet'}</span></div>
+          <div className={'adherence-track' + (overview?.adherence.adherenceRate == null ? ' is-unavailable' : '')} role="img" aria-label={overview?.adherence.adherenceRate == null ? 'Adherence rate unavailable until a dose is taken or becomes overdue' : overview.adherence.adherenceRate + '% of dose outcomes were taken'}><span style={{ width: (overview?.adherence.adherenceRate ?? 0) + '%' }} /></div>
+          <div className="adherence-counts"><div><span className="count-marker taken-marker" /><span>Taken</span><strong>{overview?.adherence.taken ?? '--'}</strong></div><div><span className="count-marker missed-marker" /><span>Missed · recorded or overdue</span><strong>{overview?.adherence.missed ?? '--'}</strong></div></div>
+          <p className="adherence-footnote">Taken ÷ (Taken + Missed). Overdue unmarked doses count as Missed in this summary but their saved status stays Scheduled. Future doses remain pending.</p><Link className="overview-text-link" to="/dashboard/adherence">View adherence report <span aria-hidden="true">→</span></Link>
         </article>
 
         <article className="dashboard-panel overview-medications-panel">

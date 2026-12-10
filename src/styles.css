@@ -3556,6 +3556,12 @@ input[type="radio"] {
   background: var(--mc-success-bg);
 }
 
+.schedule-dose-icon.is-missed {
+  border-color: var(--mc-danger-border);
+  color: var(--mc-danger);
+  background: var(--mc-danger-bg);
+}
+
 .schedule-dose-copy {
   min-width: 0;
   grid-column: 2;

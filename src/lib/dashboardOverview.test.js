@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyOverviewDoseCorrection, applyOverviewDoseTaken, loadDashboardOverviewWithClient } from './dashboardOverview.js'
+import { calculateAdherence } from './adherence.js'
 
 function makeClient({ timezone = 'Asia/Kolkata', medications = [], doses = [], preferenceError = null, medicationError = null, doseError = null, userId = 'user-1' } = {}) {
   const queries = []
@@ -54,13 +55,23 @@ test('overview uses saved timezone, owner-scoped persisted data, and actual dose
   assert.equal(overview.todayDoses.length, 2)
   assert.equal(overview.todayTaken, 1)
   assert.deepEqual(overview.upcomingDoses.map(({ id }) => id), ['today-scheduled'])
-  assert.equal(overview.adherence.adherenceRate, 50)
-  assert.equal(overview.adherence.pending, 2)
+  assert.equal(overview.adherence.adherenceRate, 33)
+  assert.equal(overview.adherence.taken, 1)
+  assert.equal(overview.adherence.missed, 2)
+  assert.equal(overview.adherence.pending, 1)
   assert.equal(overview.recentActivity.length, 2)
+  const sharedCalculation = calculateAdherence([
+    dose('today-scheduled', '2026-12-10', 'scheduled', '2026-12-10T05:30:00Z'),
+    dose('today-taken', '2026-12-10', 'taken', '2026-12-10T03:00:00Z', '2026-12-10T03:10:00Z'),
+    dose('past-missed', '2026-12-02', 'missed', '2026-12-02T03:00:00Z', '2026-12-02T04:00:00Z'),
+    dose('pending', '2026-12-03', 'scheduled', '2026-12-03T03:00:00Z'),
+  ], [med, archivedMed], { now: new Date('2026-12-10T04:00:00Z'), timezone: 'Asia/Kolkata', requireMedicationMatch: true })
+  assert.equal(overview.adherence.adherenceRate, sharedCalculation.adherenceRate)
+  assert.equal(overview.adherence.missed, sharedCalculation.missed)
   assert.ok(client.queries.every((query) => query.filters.some(([operator, field, value]) => operator === 'eq' && field === 'user_id' && value === 'user-1')))
   const doseQuery = client.queries.find(({ table }) => table === 'medication_doses')
-  assert.ok(doseQuery.filters.some(([, field, value]) => field === 'scheduled_local_date' && value === '2026-12-01'))
-  assert.ok(doseQuery.filters.some(([, field, value]) => field === 'scheduled_local_date' && value === '2026-12-10'))
+  assert.ok(doseQuery.filters.some(([, field, value]) => field === 'scheduled_local_date' && value === '2026-11-29'))
+  assert.ok(doseQuery.filters.some(([, field, value]) => field === 'scheduled_local_date' && value === '2026-12-12'))
 })
 
 test('missing timezone returns medication data but does not fetch or invent date-based dose data', async () => {
@@ -115,7 +126,7 @@ test('mark-taken view update preserves scheduled values and recalculates recorde
     recentActivity: [],
   }
   const marked = { id: scheduled.id, status: 'taken', marked_at: '2026-12-10T06:00:00Z' }
-  const result = applyOverviewDoseTaken(model, scheduled.id, marked)
+  const result = applyOverviewDoseTaken(model, scheduled.id, marked, new Date('2026-12-10T04:00:00Z'))
   assert.equal(result.todayDoses[0].scheduled_local_date, '2026-12-10')
   assert.equal(result.todayDoses[0].scheduled_local_time, '11:00:00')
   assert.equal(result.todayDoses[0].status, 'taken')
@@ -155,7 +166,7 @@ test('correcting a taken dose returns it to pending and recalculates Overview ou
     recentActivity: [taken],
   }
   const corrected = { ...taken, status: 'scheduled', marked_at: null }
-  const result = applyOverviewDoseCorrection(model, taken.id, corrected, new Date('2026-12-10T06:00:00Z'))
+  const result = applyOverviewDoseCorrection(model, taken.id, corrected, new Date('2026-12-10T04:00:00Z'))
   assert.equal(result.todayDoses[0].status, 'scheduled')
   assert.equal(result.todayDoses[0].scheduled_at, taken.scheduled_at)
   assert.equal(result.todayTaken, 0)
