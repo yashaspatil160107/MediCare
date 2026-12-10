@@ -153,35 +153,20 @@ h1, h2, h3, h4, p {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  color: var(--mc-charcoal);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  flex: 0 0 auto;
   text-decoration: none;
+  line-height: 0;
 }
 
-.brand span:last-child span {
-  color: var(--mc-cyan);
+.medicare-logo-svg {
+  display: block;
+  width: auto;
+  height: 38px;
+  max-width: 100%;
 }
 
 .brand-light {
-  color: var(--mc-charcoal);
-}
-
-.brand-light span:last-child span {
-  color: var(--mc-cyan);
-}
-
-.brand-mark {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  color: #FFFFFF;
-  background: linear-gradient(135deg, var(--mc-primary), var(--mc-deep));
-  box-shadow: 0 4px 12px rgba(99, 154, 164, 0.25);
+  color: inherit;
 }
 
 /* Shared Eyebrows & Headings */
@@ -2087,8 +2072,8 @@ input[type="radio"] {
   border-bottom: 1px solid var(--mc-border);
 }
 
-.dashboard-sidebar-brand .brand {
-  font-size: 19px;
+.dashboard-sidebar-brand .medicare-logo-svg {
+  height: 36px;
 }
 
 .sidebar-section-label {
@@ -4928,10 +4913,6 @@ input[type="radio"] {
   justify-content: space-between;
   gap: 1rem;
 }
-.not-found-page .brand,
-.not-found-page .brand > span:last-child,
-.not-found-page .brand > span:last-child > span { color: var(--not-found-ink) !important; }
-.not-found-page .brand-mark { color: #FFFFFF !important; background: var(--not-found-teal) !important; }
 .not-found-eyebrow { display: inline-flex; align-items: center; gap: .5rem; color: #0B73A0 !important; font-size: .75rem; font-weight: 700; letter-spacing: .12em; }
 .not-found-illustration { min-height: 310px; display: grid; place-items: center; position: relative; isolation: isolate; }
 .not-found-orbit { position: absolute; z-index: -1; border: 1px solid rgba(99,154,164,.28); border-radius: 50%; }
