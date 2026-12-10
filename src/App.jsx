@@ -8,7 +8,7 @@ import AboutSection from './components/AboutSection.jsx'
 import Footer from './components/Footer.jsx'
 import NoiseOverlay from './components/NoiseOverlay.jsx'
 import RevealObserver from './components/RevealObserver.jsx'
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
@@ -23,6 +23,7 @@ import SchedulePage from './pages/SchedulePage.jsx'
 import AdherencePage from './pages/AdherencePage.jsx'
 import PrescriptionScannerPage from './pages/PrescriptionScannerPage.jsx'
 import CaregiversPage from './pages/CaregiversPage.jsx'
+import NotFoundPage from './pages/NotFoundPage.jsx'
 
 function Hero() {
   return (
@@ -102,7 +103,7 @@ export default function App() {
           <Route path="settings" element={<DashboardSettingsPage />} />
           <Route path="*" element={<DashboardComingSoonPage title="Dashboard section" />} />
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </>
   )

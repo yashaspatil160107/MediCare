@@ -13,8 +13,8 @@ export function friendlyAuthError(error) {
   if (message.includes('weak password') || message.includes('password should')) {
     return 'Choose a stronger password and try again.'
   }
-  if (message.includes('rate limit') || message.includes('too many requests')) {
-    return 'There have been too many attempts. Please wait a little and try again.'
+  if (/rate.?limit|too many|over_email_send_rate_limit/.test(message)) {
+    return 'Supabase is temporarily limiting authentication or email requests. Please wait before trying again. If this continues, check the Supabase Auth rate limits and email sending settings.'
   }
   if (message.includes('fetch') || message.includes('network')) {
     return 'We could not reach the authentication service. Check your connection and try again.'
