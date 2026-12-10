@@ -66,7 +66,7 @@ export default function DashboardPage() {
       <div className="dashboard-app-shell">
         <aside className={`dashboard-sidebar${mobileNavOpen ? ' is-open' : ''}`} id="dashboard-sidebar" aria-label="Dashboard navigation">
           <div className="dashboard-sidebar-brand">
-            <Brand />
+            <Brand size={30} />
             <button className="dashboard-drawer-close" type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation"><X size={20} /></button>
           </div>
           <span className="sidebar-section-label">WORKSPACE</span>

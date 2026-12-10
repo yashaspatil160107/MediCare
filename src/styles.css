@@ -158,11 +158,12 @@ h1, h2, h3, h4, p {
   line-height: 0;
 }
 
-.medicare-logo-svg {
+.medicare-logo-image {
   display: block;
-  width: auto;
-  height: 38px;
   max-width: 100%;
+  object-fit: contain;
+  object-position: left center;
+  background: transparent;
 }
 
 .brand-light {
@@ -2070,10 +2071,6 @@ input[type="radio"] {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--mc-border);
-}
-
-.dashboard-sidebar-brand .medicare-logo-svg {
-  height: 36px;
 }
 
 .sidebar-section-label {
