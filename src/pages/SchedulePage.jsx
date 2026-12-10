@@ -158,11 +158,13 @@ export default function SchedulePage() {
                   <h3>{dose.medication?.name || 'Medication details unavailable'}</h3>
                   <p>{dose.medication?.strength || 'Strength not provided'} <span aria-hidden="true">·</span> {formatScheduledDate(dose.scheduled_local_date)} <span aria-hidden="true">·</span> {formatScheduledTime(dose.scheduled_local_time)} {dose.timezone ? `(${dose.timezone})` : ''}</p>
                 </div>
-                <span className={`schedule-dose-status ${dose.status === 'taken' ? 'is-taken' : dose.status === 'missed' ? 'is-missed' : isDoseEligibleToMarkTaken(dose) ? 'is-scheduled' : 'is-future'}`}>{dose.status === 'taken' ? 'Taken' : dose.status === 'scheduled' ? isDoseEligibleToMarkTaken(dose) ? 'Scheduled' : 'Not yet due' : 'Missed'}</span>
-                {dose.status === 'scheduled' && <>
-                  {!isDoseEligibleToMarkTaken(dose) && <span className="dose-not-due-note" role="note">Available at the scheduled time ({dose.timezone}).</span>}
-                  <button className="schedule-taken-button" type="button" onClick={() => handleMarkTaken(dose)} disabled={Boolean(busyDoseId) || !isDoseEligibleToMarkTaken(dose)}><Check size={14} />{busyDoseId === dose.id ? 'Saving…' : isDoseEligibleToMarkTaken(dose) ? 'Mark as Taken' : 'Available at scheduled time'}</button>
-                </>}
+                <div className="schedule-dose-controls">
+                  <span className={`schedule-dose-status ${dose.status === 'taken' ? 'is-taken' : dose.status === 'missed' ? 'is-missed' : isDoseEligibleToMarkTaken(dose) ? 'is-scheduled' : 'is-future'}`}>{dose.status === 'taken' ? 'Taken' : dose.status === 'scheduled' ? isDoseEligibleToMarkTaken(dose) ? 'Scheduled' : 'Not yet due' : 'Missed'}</span>
+                  {dose.status === 'scheduled' && <>
+                    {!isDoseEligibleToMarkTaken(dose) && <span className="dose-not-due-note" role="note">Available at the scheduled time ({dose.timezone}).</span>}
+                    <button className="schedule-taken-button" type="button" onClick={() => handleMarkTaken(dose)} disabled={Boolean(busyDoseId) || !isDoseEligibleToMarkTaken(dose)}><Check size={14} />{busyDoseId === dose.id ? 'Saving…' : isDoseEligibleToMarkTaken(dose) ? 'Mark as Taken' : 'Available at scheduled time'}</button>
+                  </>}
+                </div>
               </article>
             ))}
           </div>

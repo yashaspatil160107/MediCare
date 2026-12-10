@@ -3549,9 +3549,10 @@ input[type="radio"] {
 .schedule-dose-row {
   min-width: 0;
   padding: 14px 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) minmax(0, max-content);
   align-items: center;
-  gap: 14px;
+  gap: 10px 14px;
   border-top: 1px solid var(--mc-surface-soft);
 }
 
@@ -3575,12 +3576,12 @@ input[type="radio"] {
 
 .schedule-dose-copy {
   min-width: 0;
-  flex: 1;
+  grid-column: 2;
 }
 
 .schedule-dose-copy h3 {
   margin: 0 0 4px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   color: var(--mc-charcoal);
   font-size: 17px;
   font-weight: 600;
@@ -3595,10 +3596,35 @@ input[type="radio"] {
 
 .schedule-dose-status {
   padding: 5px 10px;
-  flex: 0 0 auto;
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.schedule-dose-controls {
+  min-width: 0;
+  grid-column: 3;
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.schedule-dose-controls .schedule-dose-status {
+  grid-column: 1;
+}
+
+.schedule-dose-controls .schedule-taken-button {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.schedule-dose-controls .dose-not-due-note {
+  grid-row: 2;
 }
 
 .schedule-dose-status.is-scheduled {
@@ -3619,8 +3645,9 @@ input[type="radio"] {
 .schedule-taken-button {
   min-height: 38px;
   padding: 0 13px;
-  flex: 0 0 auto;
+  max-width: 100%;
   font-size: 14px;
+  white-space: normal;
 }
 
 .schedule-taken-button:disabled {
@@ -3635,10 +3662,14 @@ input[type="radio"] {
 }
 
 .dose-not-due-note {
-  flex: 0 0 100%;
+  min-width: 0;
+  max-width: 100%;
+  grid-column: 1 / -1;
+  overflow-wrap: break-word;
   color: var(--mc-text-muted);
   font-size: 13px;
-  text-align: right;
+  line-height: 1.45;
+  text-align: left;
 }
 
 .dose-correct-button {
@@ -4700,6 +4731,32 @@ input[type="radio"] {
     padding: 22px 18px 18px;
   }
 
+  .schedule-dose-row {
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .schedule-dose-icon {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .schedule-dose-copy {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .schedule-dose-controls {
+    width: 100%;
+    grid-column: 2;
+    grid-row: 2;
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .schedule-dose-controls .schedule-taken-button {
+    justify-self: start;
+  }
+
   .schedule-range-card {
     flex-wrap: wrap;
     align-items: stretch;
@@ -4772,7 +4829,22 @@ input[type="radio"] {
   }
 
   .schedule-dose-row {
-    flex-wrap: wrap;
+    column-gap: 12px;
+  }
+
+  .schedule-dose-controls {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+
+  .schedule-dose-controls .schedule-taken-button {
+    width: fit-content;
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .schedule-dose-controls .dose-not-due-note {
+    grid-row: 3;
   }
 
   .caregiver-date-range {
