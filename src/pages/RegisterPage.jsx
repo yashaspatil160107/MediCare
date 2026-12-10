@@ -4,11 +4,12 @@ import AuthLayout from '../components/auth/AuthLayout.jsx'
 import { FormMessage, PasswordField, SetupNotice, TextField } from '../components/auth/AuthFields.jsx'
 import { friendlyAuthError } from '../auth/authErrors.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { prepareRegistrationVerification } from '../auth/emailVerificationFlow.js'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function RegisterPage() {
-  const { signUp, isConfigured } = useAuth()
+  const { signUp, signOut, isConfigured } = useAuth()
   const navigate = useNavigate()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -48,11 +49,8 @@ export default function RegisterPage() {
         setError(friendlyAuthError(authError))
         return
       }
-      if (data.session) {
-        navigate('/dashboard', { replace: true })
-      } else {
-        navigate('/verify-email', { replace: true, state: { pending: true } })
-      }
+      const destination = await prepareRegistrationVerification(data, signOut)
+      navigate(destination.pathname, { replace: true, state: destination.state })
     } catch (authError) {
       setError(friendlyAuthError(authError))
     } finally {
