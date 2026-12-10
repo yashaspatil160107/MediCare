@@ -3623,6 +3623,50 @@ input[type="radio"] {
   font-size: 14px;
 }
 
+.schedule-taken-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.schedule-dose-status.is-future {
+  color: var(--mc-text-muted);
+  background: var(--mc-surface-soft);
+  border: 1px dashed var(--mc-border-strong);
+}
+
+.dose-not-due-note {
+  flex: 0 0 100%;
+  color: var(--mc-text-muted);
+  font-size: 13px;
+  text-align: right;
+}
+
+.dose-correct-button {
+  min-height: 38px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--mc-border-strong);
+  border-radius: 9px;
+  color: var(--mc-deep);
+  background: var(--mc-surface);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dose-correct-button:hover:not(:disabled) {
+  background: var(--mc-surface-soft);
+}
+
+.dose-correct-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .schedule-safety-note {
   margin: 0;
   display: flex;
@@ -3637,6 +3681,104 @@ input[type="radio"] {
   flex: 0 0 auto;
   margin-top: 2px;
   color: var(--mc-deep);
+}
+
+.medication-list-tabs {
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.medication-list-tabs button {
+  min-height: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--mc-border);
+  border-radius: 11px;
+  color: var(--mc-charcoal);
+  background: var(--mc-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.medication-list-tabs button.is-active {
+  border-color: var(--mc-deep);
+  color: var(--mc-deep);
+  background: var(--mc-surface-soft);
+}
+
+.medication-list-tabs button span {
+  min-width: 24px;
+  padding: 2px 6px;
+  border-radius: 99px;
+  color: var(--mc-charcoal);
+  background: var(--mc-pale);
+  text-align: center;
+  font-size: 13px;
+}
+
+.medication-archived-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.medication-archived-title h3 {
+  margin: 0;
+}
+
+.medication-archived-badge {
+  padding: 3px 8px;
+  border: 1px solid var(--mc-border);
+  border-radius: 99px;
+  color: var(--mc-text-muted);
+  background: var(--mc-surface-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.medication-restore-note,
+.medication-confirm-dialog-copy p {
+  color: var(--mc-text-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.medication-confirm-dialog-copy p:first-child {
+  margin-top: 0;
+}
+
+.medication-confirm-dialog-copy p:last-child {
+  margin-bottom: 22px;
+}
+
+.medication-restore-note {
+  margin: 10px 0 0;
+}
+
+.medication-confirm-dialog-copy strong {
+  color: var(--mc-charcoal);
+}
+
+@media (max-width: 620px) {
+  .medication-list-tabs {
+    width: 100%;
+  }
+
+  .medication-list-tabs button {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .dose-not-due-note {
+    text-align: left;
+  }
 }
 
 /* ==========================================================================

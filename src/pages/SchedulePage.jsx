@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarClock, Check, CircleAlert, Clock3, Pill, RotateCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { generateDoseOccurrences } from '../lib/doseGeneration.js'
-import { getDefaultScheduleDateRange, listMedicationDoses, markMedicationDoseTaken } from '../lib/doseTracking.js'
+import { getDefaultScheduleDateRange, isDoseEligibleToMarkTaken, listMedicationDoses, markMedicationDoseTaken } from '../lib/doseTracking.js'
 import { getBrowserTimezoneSuggestion, readUserTimezonePreference } from '../lib/userPreferences.js'
 import { validateGenerationRange } from '../lib/scheduleGeneration.js'
 import { generationSummary } from '../lib/scheduleGenerationSummary.js'
@@ -22,6 +22,7 @@ export default function SchedulePage() {
   const [timezone, setTimezone] = useState('')
   const [timezoneLoading, setTimezoneLoading] = useState(true)
   const rangeTouched = useRef(false)
+  const doseActionLock = useRef(new Set())
   const [doses, setDoses] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -90,9 +91,10 @@ export default function SchedulePage() {
   }
 
   async function handleMarkTaken(dose) {
-    if (dose.status !== 'scheduled' || busyDoseId) return
+    if (dose.status !== 'scheduled' || !isDoseEligibleToMarkTaken(dose) || doseActionLock.current.has(dose.id)) return
     setError('')
     setNotice('')
+    doseActionLock.current.add(dose.id)
     setBusyDoseId(dose.id)
     try {
       await markMedicationDoseTaken(dose.id)
@@ -102,6 +104,7 @@ export default function SchedulePage() {
     } catch (updateError) {
       setError(updateError.message || 'This dose could not be marked as taken.')
     } finally {
+      doseActionLock.current.delete(dose.id)
       setBusyDoseId('')
     }
   }
@@ -155,8 +158,11 @@ export default function SchedulePage() {
                   <h3>{dose.medication?.name || 'Medication details unavailable'}</h3>
                   <p>{dose.medication?.strength || 'Strength not provided'} <span aria-hidden="true">·</span> {formatScheduledDate(dose.scheduled_local_date)} <span aria-hidden="true">·</span> {formatScheduledTime(dose.scheduled_local_time)} {dose.timezone ? `(${dose.timezone})` : ''}</p>
                 </div>
-                <span className={`schedule-dose-status ${dose.status === 'taken' ? 'is-taken' : dose.status === 'missed' ? 'is-missed' : 'is-scheduled'}`}>{dose.status === 'taken' ? 'Taken' : dose.status === 'scheduled' ? 'Scheduled' : 'Missed'}</span>
-                {dose.status === 'scheduled' && <button className="schedule-taken-button" type="button" onClick={() => handleMarkTaken(dose)} disabled={Boolean(busyDoseId)}><Check size={14} />{busyDoseId === dose.id ? 'Saving…' : 'Mark as Taken'}</button>}
+                <span className={`schedule-dose-status ${dose.status === 'taken' ? 'is-taken' : dose.status === 'missed' ? 'is-missed' : isDoseEligibleToMarkTaken(dose) ? 'is-scheduled' : 'is-future'}`}>{dose.status === 'taken' ? 'Taken' : dose.status === 'scheduled' ? isDoseEligibleToMarkTaken(dose) ? 'Scheduled' : 'Not yet due' : 'Missed'}</span>
+                {dose.status === 'scheduled' && <>
+                  {!isDoseEligibleToMarkTaken(dose) && <span className="dose-not-due-note" role="note">Available at the scheduled time ({dose.timezone}).</span>}
+                  <button className="schedule-taken-button" type="button" onClick={() => handleMarkTaken(dose)} disabled={Boolean(busyDoseId) || !isDoseEligibleToMarkTaken(dose)}><Check size={14} />{busyDoseId === dose.id ? 'Saving…' : isDoseEligibleToMarkTaken(dose) ? 'Mark as Taken' : 'Available at scheduled time'}</button>
+                </>}
               </article>
             ))}
           </div>

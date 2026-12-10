@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applyOverviewDoseTaken, loadDashboardOverviewWithClient } from './dashboardOverview.js'
+import { applyOverviewDoseCorrection, applyOverviewDoseTaken, loadDashboardOverviewWithClient } from './dashboardOverview.js'
 
 function makeClient({ timezone = 'Asia/Kolkata', medications = [], doses = [], preferenceError = null, medicationError = null, doseError = null, userId = 'user-1' } = {}) {
   const queries = []
@@ -138,4 +138,39 @@ test('repeated or stale mark-taken result cannot increment Overview statistics t
   }
   assert.equal(applyOverviewDoseTaken(model, alreadyTaken.id, alreadyTaken), model)
   assert.equal(model.todayTaken, 1)
+})
+
+test('correcting a taken dose returns it to pending and recalculates Overview outcomes without changing schedule fields', () => {
+  const taken = dose('taken-dose', '2026-12-10', 'taken', '2026-12-10T05:30:00Z', '2026-12-10T05:40:00Z')
+  const model = {
+    today: '2026-12-10',
+    todayDoses: [taken],
+    upcomingDoses: [],
+    todayTaken: 1,
+    adherence: {
+      total: 1, taken: 1, missed: 0, pending: 0, adherenceRate: 100, hasDecidedHistory: true,
+      byDay: [{ date: '2026-12-10', taken: 1, missed: 0, pending: 0, total: 1 }],
+      byMedication: [{ id: 'med-1', taken: 1, missed: 0, pending: 0, total: 1, adherenceRate: 100 }],
+    },
+    recentActivity: [taken],
+  }
+  const corrected = { ...taken, status: 'scheduled', marked_at: null }
+  const result = applyOverviewDoseCorrection(model, taken.id, corrected, new Date('2026-12-10T06:00:00Z'))
+  assert.equal(result.todayDoses[0].status, 'scheduled')
+  assert.equal(result.todayDoses[0].scheduled_at, taken.scheduled_at)
+  assert.equal(result.todayTaken, 0)
+  assert.equal(result.adherence.taken, 0)
+  assert.equal(result.adherence.pending, 1)
+  assert.equal(result.adherence.adherenceRate, null)
+  assert.equal(result.adherence.hasDecidedHistory, false)
+  assert.equal(result.adherence.byDay[0].pending, 1)
+  assert.equal(result.adherence.byMedication[0].adherenceRate, null)
+  assert.deepEqual(result.recentActivity, [])
+})
+
+test('stale or schedule-rewriting correction responses do not change Overview state', () => {
+  const taken = dose('taken-dose', '2026-12-10', 'taken', '2026-12-10T05:30:00Z', '2026-12-10T05:40:00Z')
+  const model = { today: '2026-12-10', todayDoses: [taken], upcomingDoses: [], todayTaken: 1, adherence: { taken: 1, missed: 0, pending: 0, byDay: [], byMedication: [] }, recentActivity: [] }
+  assert.equal(applyOverviewDoseCorrection(model, taken.id, { ...taken, status: 'scheduled', scheduled_at: '2026-12-11T05:30:00Z' }), model)
+  assert.equal(applyOverviewDoseCorrection(model, taken.id, { ...taken, status: 'taken' }), model)
 })

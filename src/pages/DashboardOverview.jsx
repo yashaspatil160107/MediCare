@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { applyOverviewDoseTaken, loadDashboardOverview } from '../lib/dashboardOverview.js'
 import { notifyDashboardDataChanged, subscribeToDashboardDataChanges } from '../lib/dashboardData.js'
-import { markMedicationDoseTaken } from '../lib/doseTracking.js'
+import { isDoseEligibleToMarkTaken, markMedicationDoseTaken } from '../lib/doseTracking.js'
 
 function formatDate(value, options = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) {
   if (!value) return 'Set your timezone to view local dates'
@@ -19,7 +19,8 @@ function formatTime(value) {
 }
 
 function DoseRow({ dose, onMarkTaken, busy }) {
-  const status = dose.status === 'taken' ? 'Taken' : dose.status === 'missed' ? 'Missed · recorded' : 'Scheduled'
+  const canMarkTaken = isDoseEligibleToMarkTaken(dose)
+  const status = dose.status === 'taken' ? 'Taken' : dose.status === 'missed' ? 'Missed · recorded' : canMarkTaken ? 'Scheduled' : 'Not yet due'
   const iconClass = 'overview-dose-icon' + (dose.status === 'taken' ? ' is-taken' : dose.status === 'missed' ? ' is-missed' : '')
   return (
     <li className="overview-dose-row">
@@ -30,7 +31,10 @@ function DoseRow({ dose, onMarkTaken, busy }) {
       </div>
       <span className="overview-dose-time">{formatTime(dose.scheduled_local_time)}</span>
       <span className={'overview-dose-status is-' + dose.status}>{status}</span>
-      {dose.status === 'scheduled' && <button className="schedule-taken-button" type="button" onClick={() => onMarkTaken(dose)} disabled={busy}>{busy ? 'Saving…' : <><Check size={14} /> Mark as Taken</>}</button>}
+      {dose.status === 'scheduled' && <>
+        {!canMarkTaken && <span className="dose-not-due-note" role="note">Available at {formatTime(dose.scheduled_local_time)} ({dose.timezone}).</span>}
+        <button className="schedule-taken-button" type="button" onClick={() => onMarkTaken(dose)} disabled={busy || !canMarkTaken}>{busy ? 'Saving…' : canMarkTaken ? <><Check size={14} /> Mark as Taken</> : 'Available at scheduled time'}</button>
+      </>}
     </li>
   )
 }
@@ -43,6 +47,7 @@ export default function DashboardOverview() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busyDoseId, setBusyDoseId] = useState('')
+  const doseActionLock = useRef(new Set())
   const requestInFlight = useRef(false)
   const refreshQueued = useRef(false)
   const mounted = useRef(false)
@@ -106,7 +111,8 @@ export default function DashboardOverview() {
   }, [refresh, user?.id])
 
   async function handleMarkTaken(dose) {
-    if (!dose || dose.status !== 'scheduled' || busyDoseId) return
+    if (!dose || dose.status !== 'scheduled' || !isDoseEligibleToMarkTaken(dose) || doseActionLock.current.has(dose.id)) return
+    doseActionLock.current.add(dose.id)
     setBusyDoseId(dose.id)
     setError('')
     setNotice('')
@@ -120,6 +126,7 @@ export default function DashboardOverview() {
     } catch (updateError) {
       if (mounted.current) setError(updateError.message || 'This dose could not be marked as taken.')
     } finally {
+      doseActionLock.current.delete(dose.id)
       if (mounted.current) setBusyDoseId('')
     }
   }

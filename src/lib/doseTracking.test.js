@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   getDefaultScheduleDateRange,
+  isDoseEligibleToMarkTaken,
+  correctMedicationDoseTakenWithClient,
   listMedicationDosesWithClient,
   markMedicationDoseTakenWithClient,
 } from './doseTracking.js'
@@ -79,8 +81,39 @@ test('marking taken updates only the selected scheduled dose for the authenticat
   assert.deepEqual(client.rpcCalls, [{ name: 'mark_medication_dose_taken', args: { p_dose_id: 'dose-1' } }])
 })
 
+test('dose eligibility uses its stored timezone and actual scheduled instant at timezone boundaries', () => {
+  const kolkataDose = { ...dose, scheduled_at: '2026-12-09T03:00:00.000Z', timezone: 'Asia/Kolkata' }
+  assert.equal(isDoseEligibleToMarkTaken(kolkataDose, new Date('2026-12-09T02:59:59.999Z')), false)
+  assert.equal(isDoseEligibleToMarkTaken(kolkataDose, new Date('2026-12-09T03:00:00.000Z')), true)
+  assert.equal(isDoseEligibleToMarkTaken({ ...kolkataDose, timezone: 'Not/A_Zone' }, new Date('2026-12-09T04:00:00Z')), false)
+})
+
+test('future dose stays blocked in UI logic and a direct service attempt relies on database rejection', async () => {
+  const futureDose = { ...dose, scheduled_at: '2026-12-10T03:00:00.000Z' }
+  assert.equal(isDoseEligibleToMarkTaken(futureDose, new Date('2026-12-09T03:00:00Z')), false)
+  const client = createClient({ rpcResults: [{ data: null, error: { code: '22023', message: 'This dose is not yet due; wait until its scheduled time.' } }] })
+  await assert.rejects(markMedicationDoseTakenWithClient(client, futureDose.id), {
+    code: 'DOSE_NOT_DUE',
+    message: /not due yet/i,
+  })
+  assert.deepEqual(client.rpcCalls, [{ name: 'mark_medication_dose_taken', args: { p_dose_id: futureDose.id } }])
+})
+
+test('taken-dose correction uses its owner-checked RPC and returns it to scheduled', async () => {
+  const corrected = { ...dose, status: 'scheduled', marked_at: null }
+  const client = createClient({ rpcResults: [{ data: corrected, error: null }] })
+  assert.equal((await correctMedicationDoseTakenWithClient(client, 'dose-1')).status, 'scheduled')
+  assert.deepEqual(client.rpcCalls, [{ name: 'correct_medication_dose_taken', args: { p_dose_id: 'dose-1' } }])
+})
+
+test('repeated or unauthorized taken-dose corrections fail safely', async () => {
+  const client = createClient({ rpcResults: [{ data: null, error: { code: 'P0002' } }] })
+  await assert.rejects(correctMedicationDoseTakenWithClient(client, 'dose-1'), { code: 'DOSE_NOT_CORRECTABLE' })
+  assert.equal(client.rpcCalls.length, 1)
+})
+
 test('already-taken, missing, or unauthorized dose updates do not report success', async () => {
-  const client = createClient({ rpcResults: [{ data: { ...dose, status: 'taken' }, error: null }, { data: null, error: { code: 'P0002' } }] })
+  const client = createClient({ rpcResults: [{ data: { ...dose, status: 'taken', marked_at: '2026-12-09T03:10:00Z' }, error: null }, { data: null, error: { code: 'P0002' } }] })
   assert.equal((await markMedicationDoseTakenWithClient(client, 'dose-1')).status, 'taken')
   await assert.rejects(markMedicationDoseTakenWithClient(client, 'dose-1'), { code: 'DOSE_NOT_SCHEDULED' })
   assert.equal(client.rpcCalls.length, 2)

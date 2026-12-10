@@ -49,6 +49,55 @@ export function applyOverviewDoseTaken(overview, doseId, updatedDose) {
   }
 }
 
+export function applyOverviewDoseCorrection(overview, doseId, correctedDose, now = new Date()) {
+  if (!overview || correctedDose?.status !== 'scheduled') return overview
+  const previous = overview.todayDoses.find((dose) => dose.id === doseId)
+  if (!previous || previous.status !== 'taken') return overview
+  const scheduleUnchanged = correctedDose.scheduled_at === previous.scheduled_at
+    && correctedDose.scheduled_local_date === previous.scheduled_local_date
+    && correctedDose.scheduled_local_time === previous.scheduled_local_time
+    && correctedDose.timezone === previous.timezone
+  if (!scheduleUnchanged) return overview
+
+  const taken = Math.max(0, overview.adherence.taken - 1)
+  const missed = overview.adherence.missed
+  const recorded = taken + missed
+  const correction = { ...previous, ...correctedDose }
+  const upcoming = previous.scheduled_local_date === overview.today
+    && localDateTime(previous.scheduled_at) > now.getTime()
+  const upcomingDoses = overview.upcomingDoses.filter((dose) => dose.id !== doseId)
+  if (upcoming) upcomingDoses.push(correction)
+  upcomingDoses.sort((left, right) => localDateTime(left.scheduled_at) - localDateTime(right.scheduled_at))
+
+  return {
+    ...overview,
+    todayDoses: overview.todayDoses.map((dose) => dose.id === doseId ? correction : dose),
+    upcomingDoses,
+    todayTaken: previous.scheduled_local_date === overview.today ? Math.max(0, overview.todayTaken - 1) : overview.todayTaken,
+    adherence: {
+      ...overview.adherence,
+      taken,
+      pending: overview.adherence.pending + 1,
+      adherenceRate: recorded === 0 ? null : Math.round((taken / recorded) * 100),
+      hasDecidedHistory: recorded > 0,
+      byDay: overview.adherence.byDay.map((day) => day.date === previous.scheduled_local_date
+        ? { ...day, taken: Math.max(0, day.taken - 1), pending: day.pending + 1 }
+        : day),
+      byMedication: overview.adherence.byMedication.map((medication) => medication.id === previous.medication_id
+        ? {
+            ...medication,
+            taken: Math.max(0, medication.taken - 1),
+            pending: medication.pending + 1,
+            adherenceRate: medication.taken - 1 + medication.missed === 0
+              ? null
+              : Math.round(((medication.taken - 1) / (medication.taken - 1 + medication.missed)) * 100),
+          }
+        : medication),
+    },
+    recentActivity: overview.recentActivity.filter((dose) => dose.id !== doseId),
+  }
+}
+
 export async function loadDashboardOverviewWithClient(client, now = new Date()) {
   if (!client) throw dashboardError('SUPABASE_NOT_CONFIGURED', 'Supabase is not configured.')
   let authResult
