@@ -1,0 +1,149 @@
+import { supabase } from './supabase.js'
+import { calculateAdherence, getAdherenceDateRange } from './adherence.js'
+import { validateIanaTimezone } from './scheduleGeneration.js'
+
+function dashboardError(code, message, cause) {
+  const error = new Error(message)
+  error.code = code
+  if (cause) error.cause = cause
+  return error
+}
+
+function localDateTime(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? Number.POSITIVE_INFINITY : date.getTime()
+}
+
+export function applyOverviewDoseTaken(overview, doseId, updatedDose) {
+  if (!overview || !doseId || updatedDose?.status !== 'taken') return overview
+  const previous = overview.todayDoses.find((dose) => dose.id === doseId)
+  if (!previous || previous.status !== 'scheduled') return overview
+  const takenDose = { ...previous, ...updatedDose }
+  const taken = overview.adherence.taken + 1
+  const missed = overview.adherence.missed
+  const medicationTaken = (medication) => ({
+    ...medication,
+    taken: medication.taken + 1,
+    pending: Math.max(0, medication.pending - 1),
+    adherenceRate: Math.round(((medication.taken + 1) / (medication.taken + medication.missed + 1)) * 100),
+  })
+  return {
+    ...overview,
+    todayDoses: overview.todayDoses.map((dose) => dose.id === doseId ? takenDose : dose),
+    upcomingDoses: overview.upcomingDoses.filter((dose) => dose.id !== doseId),
+    todayTaken: overview.todayTaken + 1,
+    adherence: {
+      ...overview.adherence,
+      pending: Math.max(0, overview.adherence.pending - 1),
+      taken,
+      adherenceRate: Math.round((taken / (taken + missed)) * 100),
+      hasDecidedHistory: true,
+      byDay: overview.adherence.byDay.map((day) => day.date === previous.scheduled_local_date
+        ? { ...day, pending: Math.max(0, day.pending - 1), taken: day.taken + 1 }
+        : day),
+      byMedication: overview.adherence.byMedication.map((medication) => medication.id === previous.medication_id
+        ? medicationTaken(medication)
+        : medication),
+    },
+    recentActivity: [takenDose, ...overview.recentActivity.filter((dose) => dose.id !== doseId)].slice(0, 4),
+  }
+}
+
+export async function loadDashboardOverviewWithClient(client, now = new Date()) {
+  if (!client) throw dashboardError('SUPABASE_NOT_CONFIGURED', 'Supabase is not configured.')
+  let authResult
+  try { authResult = await client.auth.getUser() }
+  catch (cause) { throw dashboardError('OVERVIEW_AUTH_READ_FAILED', 'Your account session could not be checked. Please sign in again.', cause) }
+  const { data: authData, error: authError } = authResult
+  const userId = authData?.user?.id
+  if (authError || !userId) throw dashboardError('AUTHENTICATION_REQUIRED', 'Sign in to view your overview.')
+
+  let preferenceResult
+  let medicationResult
+  try {
+    [preferenceResult, medicationResult] = await Promise.all([
+      client.from('user_preferences').select('timezone').eq('user_id', userId).maybeSingle(),
+      client.from('medications')
+        .select('id, name, strength, dosage_instructions, archived_at, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false }),
+    ])
+  } catch (cause) {
+    throw dashboardError('OVERVIEW_READ_FAILED', 'Your overview could not be loaded. Please try again.', cause)
+  }
+
+  if (preferenceResult.error) throw dashboardError('OVERVIEW_PREFERENCES_READ_FAILED', 'Your timezone preference could not be loaded. Please try again.')
+  if (medicationResult.error) throw dashboardError('OVERVIEW_MEDICATIONS_READ_FAILED', 'Your medication list could not be loaded. Please try again.')
+
+  const allMedications = medicationResult.data ?? []
+  const medications = allMedications.filter((medication) => !medication.archived_at)
+  const timezoneValue = preferenceResult.data?.timezone ?? ''
+  if (!timezoneValue) {
+    return {
+      userId,
+      timezone: '',
+      timezoneError: 'Save your confirmed timezone in Dashboard Settings to view schedule and date-based progress.',
+      today: null,
+      medications,
+      medicationCount: medications.length,
+      todayDoses: [],
+      upcomingDoses: [],
+      todayTaken: 0,
+      adherence: calculateAdherence([], allMedications),
+      recentActivity: [],
+    }
+  }
+
+  let timezone
+  try { timezone = validateIanaTimezone(timezoneValue) }
+  catch { throw dashboardError('OVERVIEW_TIMEZONE_INVALID', 'Correct your saved timezone in Dashboard Settings before viewing schedule and progress information.') }
+
+  let range
+  try { range = getAdherenceDateRange('month', timezone, now) }
+  catch { throw dashboardError('OVERVIEW_TIMEZONE_INVALID', 'Correct your saved timezone in Dashboard Settings before viewing schedule and progress information.') }
+
+  let doseResult
+  try {
+    doseResult = await client.from('medication_doses')
+      .select('id, user_id, medication_id, scheduled_local_date, scheduled_local_time, scheduled_at, status, marked_at')
+      .eq('user_id', userId)
+      .gte('scheduled_local_date', range.startDate)
+      .lte('scheduled_local_date', range.endDate)
+      .order('scheduled_local_date', { ascending: true })
+      .order('scheduled_local_time', { ascending: true })
+  } catch (cause) {
+    throw dashboardError('OVERVIEW_DOSES_READ_FAILED', 'Your medication progress could not be loaded. Please try again.', cause)
+  }
+  const { data: doseRows, error: doseError } = doseResult
+  if (doseError) throw dashboardError('OVERVIEW_DOSES_READ_FAILED', 'Your medication progress could not be loaded. Please try again.')
+
+  const medicationById = new Map(allMedications.map((medication) => [medication.id, medication]))
+  const doses = (doseRows ?? []).map((dose) => ({ ...dose, medication: medicationById.get(dose.medication_id) ?? null }))
+  const todayDoses = doses.filter((dose) => dose.scheduled_local_date === range.endDate)
+  const upcomingDoses = todayDoses.filter((dose) => dose.status === 'scheduled' && localDateTime(dose.scheduled_at) > now.getTime())
+  const adherence = calculateAdherence(doses, allMedications)
+  const recentActivity = doses
+    .filter((dose) => dose.marked_at && ['taken', 'missed'].includes(dose.status))
+    .sort((left, right) => localDateTime(right.marked_at) - localDateTime(left.marked_at))
+    .slice(0, 4)
+
+  return {
+    userId,
+    timezone,
+    timezoneError: '',
+    today: range.endDate,
+    monthRange: range,
+    medications,
+    medicationCount: medications.length,
+    todayDoses,
+    upcomingDoses,
+    todayTaken: todayDoses.filter((dose) => dose.status === 'taken').length,
+    adherence,
+    recentActivity,
+  }
+}
+
+export async function loadDashboardOverview(now = new Date()) {
+  if (!supabase) throw dashboardError('SUPABASE_NOT_CONFIGURED', 'Supabase is not configured.')
+  return loadDashboardOverviewWithClient(supabase, now)
+}

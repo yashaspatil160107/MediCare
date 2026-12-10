@@ -4761,3 +4761,273 @@ input[type="radio"] {
 @media (prefers-reduced-motion: reduce) {
   .not-found-primary, .not-found-secondary { transition: none; }
 }
+
+/* Data-driven dashboard overview */
+.overview-welcome-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.overview-today-label,
+.overview-refresh-button,
+.overview-profile-link {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--mc-border);
+  border-radius: 11px;
+  color: var(--mc-deep);
+  background: rgba(255, 255, 255, .82);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.overview-refresh-button {
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.overview-refresh-button:hover:not(:disabled),
+.overview-profile-link:hover {
+  border-color: var(--mc-soft);
+  background: var(--mc-surface-soft);
+  transform: translateY(-1px);
+}
+.overview-refresh-button:focus-visible,
+.overview-profile-link:focus-visible,
+.overview-text-link:focus-visible,
+.overview-icon-link:focus-visible,
+.overview-action-links a:focus-visible {
+  outline: 3px solid var(--mc-cyan);
+  outline-offset: 3px;
+}
+.overview-refresh-button:disabled { cursor: wait; opacity: .68; }
+.overview-summary-card {
+  animation: overview-card-enter .42s ease both;
+  animation-delay: var(--overview-stagger, 0ms);
+}
+@keyframes overview-card-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.overview-primary-grid { grid-template-columns: minmax(0, 1.2fr) minmax(290px, .8fr); }
+.overview-secondary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.overview-activity-panel { grid-column: 1 / -1; }
+.overview-icon-link { text-decoration: none; transition: background .18s ease, transform .18s ease; }
+.overview-icon-link:hover { background: var(--mc-pale); transform: translateY(-1px); }
+.overview-dose-list,
+.overview-upcoming-list,
+.overview-medication-list,
+.overview-activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.overview-dose-row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--mc-border);
+  border-radius: 13px;
+  background: var(--mc-bg);
+}
+.overview-dose-icon,
+.overview-medication-icon,
+.overview-activity-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--mc-pale);
+  border-radius: 10px;
+  color: var(--mc-deep);
+  background: var(--mc-surface-soft);
+}
+.overview-dose-icon.is-taken,
+.overview-activity-icon.is-taken { color: var(--mc-success); background: var(--mc-success-bg); }
+.overview-dose-icon.is-missed,
+.overview-activity-icon.is-missed { color: var(--mc-danger); background: var(--mc-danger-bg); }
+.overview-dose-main,
+.overview-upcoming-list li > div,
+.overview-medication-list li > div,
+.overview-activity-list li > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.overview-dose-main strong,
+.overview-upcoming-list strong,
+.overview-medication-list strong,
+.overview-activity-list strong {
+  overflow: hidden;
+  color: var(--mc-charcoal);
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-dose-main span,
+.overview-upcoming-list small,
+.overview-medication-list small,
+.overview-activity-list small {
+  overflow: hidden;
+  color: var(--mc-text-muted);
+  font-size: 14px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+.overview-dose-time { color: var(--mc-charcoal); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.overview-dose-status {
+  padding: 5px 8px;
+  border: 1px solid var(--mc-border);
+  border-radius: 999px;
+  color: var(--mc-text-muted);
+  background: var(--mc-surface);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.overview-dose-status.is-taken { color: var(--mc-success); border-color: var(--mc-success-border); background: var(--mc-success-bg); }
+.overview-dose-status.is-missed { color: var(--mc-danger); border-color: var(--mc-danger-border); background: var(--mc-danger-bg); }
+.overview-dose-row .schedule-taken-button { min-height: 38px; grid-column: 2 / -1; justify-self: end; }
+.overview-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 15px;
+  color: var(--mc-deep);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.overview-text-link:hover { color: var(--mc-cyan); text-decoration: underline; text-underline-offset: 3px; }
+.overview-upcoming-list li,
+.overview-medication-list li,
+.overview-activity-list li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--mc-border);
+}
+.overview-upcoming-list li > span {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  color: var(--mc-deep);
+  background: var(--mc-surface-soft);
+}
+.overview-medication-icon { width: 34px; height: 34px; }
+.overview-timezone-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--mc-pale);
+  border-radius: 12px;
+  color: var(--mc-charcoal);
+  background: var(--mc-surface-soft);
+  font-size: 14px;
+}
+.overview-timezone-note a { color: var(--mc-deep); font-weight: 700; }
+.overview-loading-state {
+  margin-top: 18px;
+  padding: 24px 14px;
+  border-radius: 12px;
+  color: var(--mc-text-muted);
+  background: var(--mc-bg);
+  font-size: 15px;
+  text-align: center;
+}
+.overview-error { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.overview-error button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--mc-danger-border);
+  border-radius: 9px;
+  color: var(--mc-danger);
+  background: #FFFFFF;
+  font-weight: 700;
+  cursor: pointer;
+}
+.overview-quick-actions {
+  padding: 20px;
+  border: 1px solid var(--mc-border);
+  border-radius: 18px;
+  background: linear-gradient(135deg, #FFFFFF 0%, var(--mc-bg) 100%);
+  box-shadow: var(--mc-shadow-sm);
+}
+.overview-quick-actions h2 { margin: 3px 0 14px; color: var(--mc-charcoal); font-size: 20px; }
+.overview-action-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.overview-action-links a {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 1px solid var(--mc-border);
+  border-radius: 11px;
+  color: var(--mc-deep);
+  background: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.overview-action-links a:hover { border-color: var(--mc-soft); background: var(--mc-surface-soft); transform: translateY(-1px); }
+.adherence-track.is-unavailable { border-style: dashed; }
+@media (max-width: 980px) {
+  .overview-welcome-actions { max-width: 270px; }
+  .overview-primary-grid { grid-template-columns: minmax(0, 1fr) minmax(250px, .8fr); }
+  .overview-dose-row { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .overview-dose-status { grid-column: 2; justify-self: start; }
+  .overview-dose-row .schedule-taken-button { grid-column: 3; grid-row: 2; }
+  .overview-action-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .overview-welcome-actions { width: 100%; max-width: none; justify-content: flex-start; }
+  .overview-primary-grid,
+  .overview-secondary-grid { grid-template-columns: minmax(0, 1fr); }
+  .overview-activity-panel { grid-column: auto; }
+  .overview-dose-row { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; padding: 10px; }
+  .overview-dose-row .schedule-taken-button { grid-column: 2 / -1; grid-row: auto; }
+}
+@media (max-width: 460px) {
+  .overview-welcome-actions { gap: 7px; }
+  .overview-today-label,
+  .overview-refresh-button,
+  .overview-profile-link { min-height: 40px; padding: 0 9px; font-size: 13px; }
+  .overview-dose-row { grid-template-columns: 32px minmax(0, 1fr); }
+  .overview-dose-time { grid-column: 2; }
+  .overview-dose-status { grid-column: 2; }
+  .overview-dose-row .schedule-taken-button { grid-column: 2; justify-self: stretch; }
+  .overview-action-links { grid-template-columns: minmax(0, 1fr); }
+  .overview-error { align-items: flex-start; flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview-summary-card { animation: none; }
+  .overview-refresh-button,
+  .overview-profile-link,
+  .overview-icon-link,
+  .overview-action-links a { transition: none; }
+}

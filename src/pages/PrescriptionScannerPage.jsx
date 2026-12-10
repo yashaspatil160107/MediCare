@@ -5,6 +5,7 @@ import MedicationForm from '../components/medications/MedicationForm.jsx'
 import { saveMedicationWithSchedule } from '../lib/medications.js'
 import { persistMedicationChanges } from '../lib/medicationSaveFlow.js'
 import { prescriptionReviewMessage, validatePrescriptionFile } from '../lib/prescriptionScanner.js'
+import { notifyDashboardDataChanged } from '../lib/dashboardData.js'
 
 export default function PrescriptionScannerPage() {
   const [file, setFile] = useState(null)
@@ -36,6 +37,7 @@ export default function PrescriptionScannerPage() {
       saveWithSchedule: saveMedicationWithSchedule,
       updateDetails: async () => { throw new Error('A new medication must use the confirmed schedule save flow.') },
     })
+    notifyDashboardDataChanged()
     setNotice('Medication saved after your review and schedule confirmation. The uploaded file was not sent to storage.')
     setFile(null)
   }

@@ -6,6 +6,7 @@ import { getDefaultScheduleDateRange, listMedicationDoses, markMedicationDoseTak
 import { getBrowserTimezoneSuggestion, readUserTimezonePreference } from '../lib/userPreferences.js'
 import { validateGenerationRange } from '../lib/scheduleGeneration.js'
 import { generationSummary } from '../lib/scheduleGenerationSummary.js'
+import { notifyDashboardDataChanged } from '../lib/dashboardData.js'
 
 function formatScheduledDate(value) {
   const date = new Date(`${value}T00:00:00Z`)
@@ -78,6 +79,7 @@ export default function SchedulePage() {
       if (!timezone) throw new Error('Save your timezone in Dashboard Settings before generating your schedule.')
       setGenerating(true)
       const result = await generateDoseOccurrences(range)
+      notifyDashboardDataChanged()
       setNotice(generationSummary(result))
       await loadDoses()
     } catch (generationError) {
@@ -94,6 +96,7 @@ export default function SchedulePage() {
     setBusyDoseId(dose.id)
     try {
       await markMedicationDoseTaken(dose.id)
+      notifyDashboardDataChanged()
       const refreshed = await loadDoses()
       setNotice(refreshed ? 'Dose marked as taken.' : 'Dose was recorded, but the schedule could not be refreshed.')
     } catch (updateError) {

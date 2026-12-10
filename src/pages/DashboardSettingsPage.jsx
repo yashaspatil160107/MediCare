@@ -2,6 +2,7 @@ import { Globe2, Mail, Save, ShieldCheck, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { getBrowserTimezoneSuggestion, readUserTimezonePreference, saveUserTimezonePreference } from '../lib/userPreferences.js'
+import { notifyDashboardDataChanged } from '../lib/dashboardData.js'
 
 function formatCreatedAt(value) {
   if (!value) return 'Not available'
@@ -42,6 +43,7 @@ export default function DashboardSettingsPage() {
     setTimezoneNotice('')
     try {
       const saved = await saveUserTimezonePreference({ timezone: timezone.trim(), confirmed: timezoneConfirmed })
+      notifyDashboardDataChanged()
       setTimezone(saved.timezone)
       setTimezoneConfirmed(true)
       setTimezoneNotice('Timezone preference saved.')

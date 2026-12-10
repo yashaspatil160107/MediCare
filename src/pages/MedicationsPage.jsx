@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import MedicationForm from '../components/medications/MedicationForm.jsx'
 import { archiveMedication, listMedications, saveMedicationWithSchedule, updateMedication } from '../lib/medications.js'
 import { persistMedicationChanges } from '../lib/medicationSaveFlow.js'
+import { notifyDashboardDataChanged } from '../lib/dashboardData.js'
 
 function MedicationDialog({ title, onClose, children, wide = false }) {
   useEffect(() => {
@@ -57,6 +58,7 @@ export default function MedicationsPage() {
       saveWithSchedule: saveMedicationWithSchedule,
       updateDetails: updateMedication,
     })
+    notifyDashboardDataChanged()
     if (result.savedWithSchedule) {
       setNotice(`${dialog.type === 'edit' ? 'Medication details updated.' : 'Medication added.'} Confirmed schedule version saved.`)
     } else {
@@ -73,6 +75,7 @@ export default function MedicationsPage() {
     setDeleting(true)
     try {
       await archiveMedication(medicationId)
+      notifyDashboardDataChanged()
       setMedications((current) => current.filter((medication) => medication.id !== medicationId))
       setDialog(null)
       setNotice('Medication archived.')
